@@ -453,7 +453,7 @@ def build_fundamentals(symbol, rows, ttm_dividend):
 # ---------------------------------------------------------
 # Yahoo Finance 歷史股價抓取
 # ---------------------------------------------------------
-def fetch_yahoo_symbol_with_retry(raw_symbol, market, years_str):
+def _fetch_yahoo_uncached(raw_symbol, market, years_str):
     try:
         years = float(years_str)
     except ValueError:
@@ -664,6 +664,37 @@ def fetch_yahoo_symbol_with_retry(raw_symbol, market, years_str):
             continue
 
     raise last_exception or ValueError("無法從 Yahoo Finance 取得任何資料")
+
+
+# ---------------------------------------------------------
+# 🧊 Yahoo 資料快取：同一檔股票在 TTL 內固定回傳同一份資料，所有使用者看到的線圖一致
+#    收盤後 10 分鐘；盤中 (最後一筆為即時價) 只快取 60 秒以保持即時性
+# ---------------------------------------------------------
+import copy as _copy
+import threading as _threading
+
+YAHOO_CACHE = {}
+YAHOO_CACHE_LOCK = _threading.Lock()
+YAHOO_CACHE_TTL_CLOSED = 600
+YAHOO_CACHE_TTL_LIVE = 60
+
+def fetch_yahoo_symbol_with_retry(raw_symbol, market, years_str):
+    key = (raw_symbol.strip().upper(), market == "two", str(years_str))
+    now = time.time()
+    with YAHOO_CACHE_LOCK:
+        hit = YAHOO_CACHE.get(key)
+        if hit and now < hit["expire"]:
+            return _copy.deepcopy(hit["value"])
+
+    value = _fetch_yahoo_uncached(raw_symbol, market, years_str)
+    rows = value[1]
+    ttl = YAHOO_CACHE_TTL_LIVE if (rows and rows[-1].get("live")) else YAHOO_CACHE_TTL_CLOSED
+    with YAHOO_CACHE_LOCK:
+        if len(YAHOO_CACHE) > 300:
+            for k in [k for k, v in YAHOO_CACHE.items() if now >= v["expire"]]:
+                YAHOO_CACHE.pop(k, None)
+        YAHOO_CACHE[key] = {"expire": time.time() + ttl, "value": _copy.deepcopy(value)}
+    return value
 
 
 class Handler(BaseHTTPRequestHandler):
