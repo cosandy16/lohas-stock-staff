@@ -367,9 +367,13 @@ function getRangeParts(p) {
     return `${v >= 0 ? "+" : "-"}${Math.abs(v).toFixed(2)}%`;
   };
   const parts = [];
-  if (lower) parts.push(`${f(lower.price)} (${lower.label})`, `↔ ${pct(lower)}`);
-  parts.push("現價");
-  if (upper) parts.push(`↔ ${pct(upper)}`, `${f(upper.price)} (${upper.label})`);
+  if (lower && upper) {
+    parts.push(`${f(lower.price)} (${lower.label})`, `↔ ${pct(lower)}`, "現價", `↔ ${pct(upper)}`, `${f(upper.price)} (${upper.label})`);
+  } else {
+    // 只有一條線 (突破樂觀線或跌破悲觀線)：現價在前，線在後
+    const only = lower || upper;
+    parts.push("現價", `↔ ${pct(only)}`, `${f(only.price)} (${only.label})`);
+  }
   return { parts, lower, upper };
 }
 
@@ -378,15 +382,26 @@ function getPriceRangeDesc(p) {
   return r ? r.parts.join(" ") : "";
 }
 
-// 卡片用：每一段不換行，只在箭頭處換行；滑鼠停留顯示與線的價差 (元)
+// 卡片用（直式）：上緣線在上、現價在中、下緣線在下；百分比 = 現價走到該線需要的漲跌幅
+// 滑鼠停留顯示與線的價差 (元)
 function getPriceRangeHtml(p) {
   const r = getRangeParts(p);
   if (!r) return "";
-  const tip = [];
-  if (r.lower) tip.push(`距 ${r.lower.label} (${formatPrice(r.lower.price)}) 高 ${(p.close - r.lower.price).toFixed(2)} 元`);
-  if (r.upper) tip.push(`距 ${r.upper.label} (${formatPrice(r.upper.price)}) 低 ${(r.upper.price - p.close).toFixed(2)} 元`);
-  return `<span title="${tip.join("；")}">` +
-    r.parts.map(s => `<span style="white-space:nowrap;">${s}</span>`).join(" ") + `</span>`;
+  const f = formatPrice;
+  const pctOf = (lv) => {
+    const v = p.close > 0 ? (lv.price - p.close) / p.close * 100 : 0;
+    return { text: `${v >= 0 ? "+" : "-"}${Math.abs(v).toFixed(2)}%`, up: v >= 0 };
+  };
+  const line = (lv, tip) => {
+    const pc = pctOf(lv);
+    const color = pc.up ? "#c94b4b" : "#1f8a63";   // 台股慣例：漲紅跌綠
+    return `<div style="white-space:nowrap;" title="${tip}">${f(lv.price)} (${lv.label}) <b style="color:${color};">${pc.text}</b></div>`;
+  };
+  const html = [];
+  if (r.upper) html.push(line(r.upper, `距 ${r.upper.label} (${f(r.upper.price)}) 低 ${(r.upper.price - p.close).toFixed(2)} 元`));
+  html.push(`<div style="white-space:nowrap; font-weight:900;">現價 ${f(p.raw_close || p.close)}</div>`);
+  if (r.lower) html.push(line(r.lower, `距 ${r.lower.label} (${f(r.lower.price)}) 高 ${(p.close - r.lower.price).toFixed(2)} 元`));
+  return html.join("");
 }
 
 function getZoneWeight(zoneStr) {
@@ -1141,7 +1156,7 @@ function updateWatchlistDisplay() {
           </span>
           <span style="font-weight:900; white-space: nowrap; color:${zoneColor}">${priceZone(item.last)}</span>
         </div>
-        <small style="color:${smallTextColor}">區間: ${getPriceRangeHtml(item.last)}</small>
+        <div style="color:${smallTextColor}; font-size:0.85em; line-height:1.5; margin-top:2px;">${getPriceRangeHtml(item.last)}</div>
       </div>
     `;
 
