@@ -364,7 +364,7 @@ function getRangeParts(p) {
   else { upper = L(p.minus2, "悲觀"); }
   const pct = (lv) => {
     const v = p.close > 0 ? (lv.price - p.close) / p.close * 100 : 0;
-    return `${v >= 0 ? "+" : "-"}${Math.abs(v).toFixed(2)}%`;
+    return `${Math.abs(v).toFixed(2)}%`;   // 不帶正負號：位置已表示上下
   };
   const parts = [];
   if (lower && upper) {
@@ -390,7 +390,7 @@ function getPriceRangeHtml(p) {
   const f = formatPrice;
   const pctOf = (lv) => {
     const v = p.close > 0 ? (lv.price - p.close) / p.close * 100 : 0;
-    return { text: `${v >= 0 ? "+" : "-"}${Math.abs(v).toFixed(2)}%`, up: v >= 0 };
+    return { text: `${Math.abs(v).toFixed(2)}%`, up: v >= 0 };
   };
   const line = (lv, tip) => {
     const pc = pctOf(lv);
