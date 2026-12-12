@@ -350,15 +350,43 @@ function priceZone(p) {
 
 
 
+// 區間：下緣線 ↔ (距離%) 現價 ↔ (距離%) 上緣線；百分比 = 現價走到該線需要的漲跌幅
+function getRangeParts(p) {
+  if (!p) return null;
+  const f = formatPrice;
+  const L = (price, label) => ({ price, label });
+  let lower = null, upper = null;
+  if (p.close >= p.plus2) { lower = L(p.plus2, "樂觀"); }
+  else if (p.close >= p.plus1) { lower = L(p.plus1, "相對樂觀"); upper = L(p.plus2, "樂觀"); }
+  else if (p.close >= p.mid) { lower = L(p.mid, "中線"); upper = L(p.plus1, "相對樂觀"); }
+  else if (p.close >= p.minus1) { lower = L(p.minus1, "相對悲觀"); upper = L(p.mid, "中線"); }
+  else if (p.close >= p.minus2) { lower = L(p.minus2, "悲觀"); upper = L(p.minus1, "相對悲觀"); }
+  else { upper = L(p.minus2, "悲觀"); }
+  const pct = (lv) => {
+    const v = p.close > 0 ? (lv.price - p.close) / p.close * 100 : 0;
+    return `${v >= 0 ? "+" : "-"}${Math.abs(v).toFixed(2)}%`;
+  };
+  const parts = [];
+  if (lower) parts.push(`${f(lower.price)} (${lower.label})`, `↔ ${pct(lower)}`);
+  parts.push("現價");
+  if (upper) parts.push(`↔ ${pct(upper)}`, `${f(upper.price)} (${upper.label})`);
+  return { parts, lower, upper };
+}
+
 function getPriceRangeDesc(p) {
-  if (!p) return "";
-  const f = formatPrice; 
-  if (p.close >= p.plus2) return `> ${f(p.plus2)} (+2SD 樂觀線)`;
-  if (p.close >= p.plus1) return `${f(p.plus1)} (相對樂觀) ~ ${f(p.plus2)} (樂觀)`;
-  if (p.close >= p.mid) return `${f(p.mid)} (中線) ~ ${f(p.plus1)} (相對樂觀)`;
-  if (p.close >= p.minus1) return `${f(p.minus1)} (相對悲觀) ~ ${f(p.mid)} (中線)`;
-  if (p.close >= p.minus2) return `${f(p.minus2)} (悲觀) ~ ${f(p.minus1)} (相對悲觀)`;
-  return `< ${f(p.minus2)} (-2SD 悲觀線)`;
+  const r = getRangeParts(p);
+  return r ? r.parts.join(" ") : "";
+}
+
+// 卡片用：每一段不換行，只在箭頭處換行；滑鼠停留顯示與線的價差 (元)
+function getPriceRangeHtml(p) {
+  const r = getRangeParts(p);
+  if (!r) return "";
+  const tip = [];
+  if (r.lower) tip.push(`距 ${r.lower.label} (${formatPrice(r.lower.price)}) 高 ${(p.close - r.lower.price).toFixed(2)} 元`);
+  if (r.upper) tip.push(`距 ${r.upper.label} (${formatPrice(r.upper.price)}) 低 ${(r.upper.price - p.close).toFixed(2)} 元`);
+  return `<span title="${tip.join("；")}">` +
+    r.parts.map(s => `<span style="white-space:nowrap;">${s}</span>`).join(" ") + `</span>`;
 }
 
 function getZoneWeight(zoneStr) {
@@ -1113,9 +1141,7 @@ function updateWatchlistDisplay() {
           </span>
           <span style="font-weight:900; white-space: nowrap; color:${zoneColor}">${priceZone(item.last)}</span>
         </div>
-        <small style="color:${smallTextColor}">區間: ${getPriceRangeDesc(item.last)}</small>
-        <br>
-        <small style="color:var(--blue); font-weight:bold; font-size: 0.78rem;">📌 ${nearestHint}</small>
+        <small style="color:${smallTextColor}">區間: ${getPriceRangeHtml(item.last)}</small>
       </div>
     `;
 
