@@ -395,7 +395,7 @@ function getPriceRangeHtml(p) {
   const line = (lv, tip) => {
     const pc = pctOf(lv);
     const color = pc.up ? "#c94b4b" : "#1f8a63";   // 台股慣例：漲紅跌綠
-    return `<div style="white-space:nowrap;" title="${tip}">${f(lv.price)} (${lv.label}) <b style="color:${color};">${pc.text}</b></div>`;
+    return `<div style="white-space:nowrap;" title="${tip}">${f(lv.price)} (${lv.label}) 距 <b style="color:${color};">${pc.text}</b></div>`;
   };
   const html = [];
   if (r.upper) html.push(line(r.upper, `距 ${r.upper.label} (${f(r.upper.price)}) 低 ${(r.upper.price - p.close).toFixed(2)} 元`));
